@@ -38,6 +38,7 @@ module Rack
 
         url = "#{path}includes.js?v=#{version}" if !url
         css_url = "#{path}includes.css?v=#{version}" if !css_url
+        content_security_policy_nonce = csp_nonce(env, headers)
 
         settings = {
          path: path,
@@ -57,7 +58,7 @@ module Rack
          collapseResults: @config.collapse_results,
          htmlContainer: @config.html_container,
          hiddenCustomFields: @config.snapshot_hidden_custom_fields.join(','),
-         cspNonce: csp_nonce(env, headers),
+         cspNonce: content_security_policy_nonce,
          hotwireTurboDriveSupport: @config.enable_hotwire_turbo_drive_support,
         }
 
