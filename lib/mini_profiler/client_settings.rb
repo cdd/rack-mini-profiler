@@ -24,9 +24,7 @@ module Rack
         @allowed_tokens, @orig_auth_tokens = nil
 
         if @cookie
-          found = false
           @cookie.split(",").map { |pair| pair.split("=") }.each do |k, v|
-            found = true
             @orig_disable_profiling = @disable_profiling = (v == 't') if k == "dp"
             @backtrace_level = v.to_i if k == "bt"
             @orig_auth_tokens = v.to_s.split("|") if k == "a"
@@ -38,6 +36,7 @@ module Rack
         end
 
         @orig_backtrace_level = @backtrace_level
+
       end
 
       def handle_cookie(result, preserve_cookie: false)
@@ -57,6 +56,7 @@ module Rack
       end
 
       def write!(headers)
+
         tokens_changed = false
 
         if MiniProfiler.request_authorized? && MiniProfiler.config.authorization_mode == :allow_authorized
@@ -68,6 +68,7 @@ module Rack
             @orig_backtrace_level != @backtrace_level ||
             @cookie.nil? ||
             tokens_changed
+
           settings = { "p" => "t" }
           settings["dp"] = "t"                  if @disable_profiling
           settings["bt"] = @backtrace_level     if @backtrace_level

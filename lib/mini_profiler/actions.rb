@@ -118,8 +118,6 @@ module Rack
           @storage.set_viewed(user(env), id)
         end
 
-        # NOTE: we clean the page_struct AFTER any calls to @storage.save(page_struct) or else the cleaned struct, ie: struct with
-        #   redacted sql will be saved to storage, resulting in data loss for everyone
         clean_page_struct_for_render_to_user(env, user, page_struct)
 
         # If we're an XMLHttpRequest, serve up the contents as JSON
