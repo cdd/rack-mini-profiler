@@ -38,7 +38,7 @@ module Rack
 
         url = "#{path}includes.js?v=#{version}" if !url
         css_url = "#{path}includes.css?v=#{version}" if !css_url
-        content_security_policy_nonce = csp_nonce(env, headers)
+        content_security_policy_nonce = get_csp_nonce(env, headers)
 
         settings = {
          path: path,
@@ -125,6 +125,7 @@ module Rack
       def flamegraph(graph, path, env)
         headers = { 'content-type' => 'text/html' }
         iframe_src = "#{public_base_path(env)}speedscope/index.html"
+        content_security_policy_nonce = get_csp_nonce(env, headers)
         html = <<~HTML
           <!DOCTYPE html>
           <html>
@@ -136,7 +137,7 @@ module Rack
               </style>
             </head>
             <body>
-              <script type="text/javascript" #{csp_nonce_html_attribute(env, headers)}>
+              <script type="text/javascript" #{csp_nonce_html_attribute(content_security_policy_nonce)}>
                 var graph = #{JSON.generate(graph)};
                 var json = JSON.stringify(graph);
                 var blob = new Blob([json], { type: 'text/plain' });
@@ -207,7 +208,7 @@ module Rack
         "#{env['RACK_MINI_PROFILER_ORIGINAL_SCRIPT_NAME']}#{@config.base_url_path}"
       end
 
-      def csp_nonce(env, headers = {})
+      def get_csp_nonce(env, headers = {})
         configured_nonce = @config.content_security_policy_nonce
         if configured_nonce && !configured_nonce.is_a?(String)
           configured_nonce = configured_nonce.call(env, headers)
@@ -218,8 +219,7 @@ module Rack
           env["secure_headers_content_security_policy_nonce"]
       end
 
-      def csp_nonce_html_attribute(env, headers = {})
-        nonce = csp_nonce(env, headers)
+      def csp_nonce_html_attribute(nonce)
         nonce && nonce.length > 0 ? "nonce=\"#{nonce}\"" : ""
       end
     end
