@@ -28,7 +28,7 @@ module Rack
       # Use it when:
       # * you have disabled auto append behaviour throught :auto_inject => false flag
       # * you do not want script to be automatically appended for the current page. You can also call cancel_auto_inject
-      def get_profile_script(env, response_headers = {})
+      def get_profile_script(env, headers = {})
         path = public_base_path(env)
         version = MiniProfiler::ASSET_VERSION
         if @config.assets_url
@@ -57,7 +57,7 @@ module Rack
          collapseResults: @config.collapse_results,
          htmlContainer: @config.html_container,
          hiddenCustomFields: @config.snapshot_hidden_custom_fields.join(','),
-         cspNonce: csp_nonce(env, response_headers),
+         cspNonce: csp_nonce(env, headers),
          hotwireTurboDriveSupport: @config.enable_hotwire_turbo_drive_support,
         }
 
@@ -122,7 +122,7 @@ module Rack
       end
 
       def flamegraph(graph, path, env)
-        response_headers = { 'content-type' => 'text/html' }
+        headers = { 'content-type' => 'text/html' }
         iframe_src = "#{public_base_path(env)}speedscope/index.html"
         html = <<~HTML
           <!DOCTYPE html>
@@ -135,7 +135,7 @@ module Rack
               </style>
             </head>
             <body>
-              <script type="text/javascript" #{csp_nonce_html_attribute(env, response_headers)}>
+              <script type="text/javascript" #{csp_nonce_html_attribute(env, headers)}>
                 var graph = #{JSON.generate(graph)};
                 var json = JSON.stringify(graph);
                 var blob = new Blob([json], { type: 'text/plain' });
@@ -149,7 +149,7 @@ module Rack
             </body>
           </html>
         HTML
-        [200, response_headers, [html]]
+        [200, headers, [html]]
       end
 
       def help(client_settings, env)
@@ -206,10 +206,10 @@ module Rack
         "#{env['RACK_MINI_PROFILER_ORIGINAL_SCRIPT_NAME']}#{@config.base_url_path}"
       end
 
-      def csp_nonce(env, response_headers = {})
+      def csp_nonce(env, headers = {})
         configured_nonce = @config.content_security_policy_nonce
         if configured_nonce && !configured_nonce.is_a?(String)
-          configured_nonce = configured_nonce.call(env, response_headers)
+          configured_nonce = configured_nonce.call(env, headers)
         end
 
         configured_nonce ||
@@ -217,8 +217,8 @@ module Rack
           env["secure_headers_content_security_policy_nonce"]
       end
 
-      def csp_nonce_html_attribute(env, response_headers = {})
-        nonce = csp_nonce(env, response_headers)
+      def csp_nonce_html_attribute(env, headers = {})
+        nonce = csp_nonce(env, headers)
         nonce && nonce.length > 0 ? "nonce=\"#{nonce}\"" : ""
       end
     end
