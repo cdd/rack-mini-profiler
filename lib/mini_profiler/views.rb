@@ -61,6 +61,7 @@ module Rack
          hiddenCustomFields: @config.snapshot_hidden_custom_fields.join(','),
          cspNonce: content_security_policy_nonce,
          hotwireTurboDriveSupport: @config.enable_hotwire_turbo_drive_support,
+         profilerNameMaxLength: @config.profiler_name_max_length,
         }
 
         if current && current.page_struct

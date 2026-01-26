@@ -469,6 +469,7 @@ profile_parameter                   | `'pp'`                                    
 
 redact_sql_queries_on_render        | `false`                                                 | A lambda callback that returns false, so SQL queries are displayed when the user views the results.
 serve_file_mode                     | `:rack_files`                                           | How should asset responses be rendered: `:rack_files` uses the `Rack::Files` middleware, `:direct` renders the file directly from disk.
+profiler_name_max_length            | `30`                                                    | Max number of characters to show for a path in the mini_profiler badge
 
 ### Using MiniProfiler with `Rack::Deflate` middleware
 
@@ -518,6 +519,16 @@ You need Memcached and Redis services running for the specs.
 ```
 $ bundle exec rake build
 $ bundle exec rake spec
+```
+
+## Using Docker for gem development
+
+** WIP: redis specs fail **
+
+```
+docker-compose up -d
+docker-compose exec app bundle exec rake spec
+docker-compose exec app bundle exec rake update_asset_version
 ```
 
 ## Licence

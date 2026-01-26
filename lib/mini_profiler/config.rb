@@ -64,7 +64,7 @@ module Rack
           @enable_hotwire_turbo_drive_support = false
           @redact_sql_queries_on_render = false
           @serve_file_mode = :rack_files
-
+          @profiler_name_max_length = 30
           @profile_parameter = "pp"
 
           self
@@ -79,7 +79,8 @@ module Rack
         :storage_options, :user_provider, :enable_advanced_debugging_tools,
         :skip_sql_param_names, :suppress_encoding, :max_sql_param_length,
         :content_security_policy_nonce, :enable_hotwire_turbo_drive_support,
-        :flamegraph_mode, :flamegraph_ignore_gc, :profile_parameter, :redact_sql_queries_on_render, :serve_file_mode
+        :flamegraph_mode, :flamegraph_ignore_gc, :profile_parameter, :redact_sql_queries_on_render, :serve_file_mode,
+        :profiler_name_max_length
 
       # ui accessors
       attr_accessor :collapse_results, :max_traces_to_show, :position,
