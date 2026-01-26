@@ -18,6 +18,7 @@ module Rack
         includes = includes = get_profile_script(env)
         name = name = page_struct[:name]
         duration = duration = page_struct.duration_ms.round(1).to_s
+        csp_nonce_html_attribute = get_csp_nonce_html_attribute(get_csp_nonce(env))
 
         share_template.result(binding)
       end
@@ -125,7 +126,7 @@ module Rack
       def flamegraph(graph, path, env)
         headers = { 'content-type' => 'text/html' }
         iframe_src = "#{public_base_path(env)}speedscope/index.html"
-        content_security_policy_nonce = get_csp_nonce(env, headers)
+        csp_nonce_html_attribute = get_csp_nonce_html_attribute(get_csp_nonce(env, headers))
         html = <<~HTML
           <!DOCTYPE html>
           <html>
@@ -137,7 +138,7 @@ module Rack
               </style>
             </head>
             <body>
-              <script type="text/javascript" #{csp_nonce_html_attribute(content_security_policy_nonce)}>
+              <script type="text/javascript" #{csp_nonce_html_attribute}>
                 var graph = #{JSON.generate(graph)};
                 var json = JSON.stringify(graph);
                 var blob = new Blob([json], { type: 'text/plain' });
@@ -219,7 +220,7 @@ module Rack
           env["secure_headers_content_security_policy_nonce"]
       end
 
-      def csp_nonce_html_attribute(nonce)
+      def get_csp_nonce_html_attribute(nonce)
         nonce && nonce.length > 0 ? "nonce=\"#{nonce}\"" : ""
       end
     end

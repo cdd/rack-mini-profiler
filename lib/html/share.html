@@ -1,9 +1,7 @@
 <html>
     <head>
         <title><%= name %> (<%= duration %> ms) - Profiling Results</title>
-        <script type='text/javascript' nonce="<%= csp_nonce(env) %>">
-            var profiler = <%= json %>;
-        </script>
+        <script type='text/javascript' <%= csp_nonce_html_attribute %>> var profiler = <%= json %>; </script>
         <%= includes %>
     </head>
     <body>
