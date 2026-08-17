@@ -5,7 +5,7 @@ module Rack
       def serve_snapshot(env)
         MiniProfiler.authorize_request
         status = 200
-        headers = { 'content-type' => 'text/html' }
+        headers = { 'content-type' => 'text/html' }.merge(content_security_policy_header(env, "snapshot"))
         qp = Rack::Utils.parse_nested_query(env['QUERY_STRING'])
         if group_name = qp["group_name"]
           list = @storage.snapshots_group(group_name)
@@ -54,14 +54,18 @@ module Rack
       # example file_name: "includes.js"
       # example resources_root: "/tmp/src/vendor/rack-mini-profiler/lib/html"
       def serve_file(env, file_name:)
+        action_name = file_name == "speedscope/index.html" ? "speedscope" : "file"
         if @config.serve_file_mode == :rack_files
           resources_env = env.dup
           resources_env['PATH_INFO'] = file_name
 
+          file_headers = { 'cache-control' => "max-age=#{cache_control_value}" }
+          file_headers.merge!(content_security_policy_header(env, action_name))
+
           if Gem::Version.new(Rack.release) >= Gem::Version.new("2.1.0")
-            rack_file = Rack::Files.new(resources_root, 'cache-control' => "max-age=#{cache_control_value}")
+            rack_file = Rack::Files.new(resources_root, file_headers)
           else
-            rack_file = Rack::File.new(resources_root, 'cache-control' => "max-age=#{cache_control_value}")
+            rack_file = Rack::File.new(resources_root, file_headers)
           end
 
           # the following line returns this:
@@ -82,7 +86,7 @@ module Rack
             'content-type' => content_type,
             'cache-control' => "max-age=#{cache_control_value}",
             'content-length' => file_content.bytesize.to_s
-          }
+          }.merge(content_security_policy_header(env, action_name))
           
           [200, headers, [file_content]]
         else
@@ -127,7 +131,8 @@ module Rack
         else
           # Otherwise give the HTML back
           html = generate_html(page_struct, env)
-          [200, { 'content-type' => 'text/html' }, [html]]
+          headers = { 'content-type' => 'text/html' }.merge(content_security_policy_header(env, "results"))
+          [200, headers, [html]]
         end
       end
 

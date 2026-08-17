@@ -281,4 +281,52 @@ describe Rack::MiniProfiler do
       expect(response_headers[Rack::CONTENT_TYPE]).to eq("text/html")
     end
   end
+
+  context "with content_security_policy config" do
+    def app
+      Rack::Builder.new do
+        use Rack::MiniProfiler
+        run lambda { |_env| [200, { Rack::CONTENT_TYPE => 'text/html' }, [+'<html><body><h1>Hi</h1></body></html>']] }
+      end
+    end
+
+    it 'does not set a CSP header on help when the callback is unset' do
+      do_get(pp: 'help')
+      expect(last_response.headers['content-security-policy']).to be_nil
+    end
+
+    it 'sets a CSP header on help from content_security_policy' do
+      Rack::MiniProfiler.config.content_security_policy = ->(_env, _action_name) {
+        { "default-src": "default-src 'none';", "script-src": "script-src 'self';" }
+      }
+
+      do_get(pp: 'help')
+      expect(last_response.headers['content-security-policy']).to eq("default-src 'none'; script-src 'self';")
+    end
+
+    it 'does not set a CSP header on app HTML from content_security_policy' do
+      Rack::MiniProfiler.config.content_security_policy = ->(_env, _action_name) {
+        { "default-src": "default-src 'none';" }
+      }
+
+      do_get
+      expect(last_response.headers['content-security-policy']).to be_nil
+    end
+
+    it 'lets the callback vary the CSP header by action_name' do
+      Rack::MiniProfiler.config.content_security_policy = ->(_env, action_name) {
+        if action_name == "speedscope"
+          { "connect-src": "connect-src 'self' blob:;" }
+        else
+          { "default-src": "default-src 'none';" }
+        end
+      }
+
+      get '/mini-profiler-resources/speedscope/index.html'
+      expect(last_response.headers['content-security-policy']).to eq("connect-src 'self' blob:;")
+
+      do_get(pp: 'help')
+      expect(last_response.headers['content-security-policy']).to eq("default-src 'none';")
+    end
+  end
 end

@@ -125,7 +125,7 @@ module Rack
       end
 
       def flamegraph(graph, path, env)
-        headers = { 'content-type' => 'text/html' }
+        headers = { 'content-type' => 'text/html' }.merge(content_security_policy_header(env, "flamegraph"))
         iframe_src = "#{public_base_path(env)}speedscope/index.html"
         csp_nonce_html_attribute = get_csp_nonce_html_attribute(get_csp_nonce(env, headers))
         html = <<~HTML
@@ -157,7 +157,7 @@ module Rack
       end
 
       def help(client_settings, env)
-        headers = { 'content-type' => 'text/html' }
+        headers = { 'content-type' => 'text/html' }.merge(content_security_policy_header(env, "help"))
         html = <<~HTML
           <!DOCTYPE html>
           <html>
@@ -223,6 +223,22 @@ module Rack
 
       def get_csp_nonce_html_attribute(nonce)
         nonce && nonce.length > 0 ? "nonce=\"#{nonce}\"" : ""
+      end
+
+      # Optional app-provided CSP for HTML that this gem renders (help, flamegraph, snapshots, etc).
+      # The callback receives `env` and `action_name` (`help`, `flamegraph`, `speedscope`, `file`,
+      # `results`, `snapshot`, `requests`). Returns `{}` if the callback is missing or not callable
+      # so callers can merge it into their own headers hash.
+      def content_security_policy_header(env, action_name)
+        return {} unless @config.respond_to?(:content_security_policy)
+
+        callback = @config.content_security_policy
+        return {} unless callback.respond_to?(:call)
+
+        policy = callback.call(env, action_name)
+        return {} unless policy.is_a?(Hash) && !policy.empty?
+
+        { 'content-security-policy' => policy.values.join(' ') }
       end
     end
   end

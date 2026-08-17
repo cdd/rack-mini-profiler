@@ -331,7 +331,8 @@ module Rack
           end
         elsif path == '/rack-mini-profiler/requests'
           request_skipped_app = true
-          status, headers, body = [200, { Rack::CONTENT_TYPE => 'text/html' }, [blank_page_html.dup]] # important to dup here!
+          headers = { Rack::CONTENT_TYPE => 'text/html' }.merge(content_security_policy_header(env, "requests"))
+          status, headers, body = [200, headers, [blank_page_html.dup]] # important to dup here!
         else
           status, headers, body = @app.call(env)
         end

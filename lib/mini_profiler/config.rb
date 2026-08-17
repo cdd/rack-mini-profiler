@@ -78,7 +78,7 @@ module Rack
         :skip_schema_queries, :storage, :storage_failure, :storage_instance,
         :storage_options, :user_provider, :enable_advanced_debugging_tools,
         :skip_sql_param_names, :suppress_encoding, :max_sql_param_length,
-        :content_security_policy_nonce, :enable_hotwire_turbo_drive_support,
+        :content_security_policy_nonce, :content_security_policy, :enable_hotwire_turbo_drive_support,
         :flamegraph_mode, :flamegraph_ignore_gc, :profile_parameter, :redact_sql_queries_on_render, :serve_file_mode,
         :profiler_name_max_length
 

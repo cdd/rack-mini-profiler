@@ -7,6 +7,10 @@ module Rack
       it 'has "enabled" set to true' do
         expect(MiniProfiler::Config.default.enabled).to be(true)
       end
+
+      it 'does not set content_security_policy by default' do
+        expect(MiniProfiler::Config.default.content_security_policy).to be_nil
+      end
     end
 
     describe 'authorization_mode' do
