@@ -1,0 +1,11 @@
+.git
+.gitignore
+*.md
+spec/support
+tmp
+*.log
+.DS_Store
+*.swp
+*.swo
+*~
+

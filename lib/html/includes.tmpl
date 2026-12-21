@@ -11,8 +11,8 @@
         </span>
       {{?}}
       <span class="profiler-name">
-        {{? it.name.length >= 30 }}
-          {{! it.name.substring(0,15) + "..." + it.name.slice(-15) }}
+        {{? it.name.length >= MiniProfiler.profilerNameMaxLength() }}
+          {{! it.name.substring(0, MiniProfiler.profilerNameMaxLengthLeft()) + "..." + it.name.slice(-MiniProfiler.profilerNameMaxLengthRight()) }}
         {{??}}
           {{! it.name}}
         {{?}}

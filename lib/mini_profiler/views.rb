@@ -34,6 +34,7 @@ module Rack
         includes = includes = get_profile_script(env)
         name = name = ERB::Util.html_escape(page_struct[:name])
         duration = duration = page_struct.duration_ms.round(1).to_s
+        csp_nonce_html_attribute = csp_nonce_html_attribute = get_csp_nonce_html_attribute(get_csp_nonce(env))
 
         share_template.result(binding)
       end
@@ -75,6 +76,7 @@ module Rack
          hiddenCustomFields: @config.snapshot_hidden_custom_fields.join(','),
          cspNonce: get_csp_nonce(env, response_headers),
          hotwireTurboDriveSupport: @config.enable_hotwire_turbo_drive_support,
+         profilerNameMaxLength: @config.profiler_name_max_length,
         }
 
         if current && current.page_struct
@@ -114,6 +116,27 @@ module Rack
       def make_link(postfix, env)
         link = env["PATH_INFO"] + "?" + env["QUERY_STRING"].sub("#{@config.profile_parameter}=help", "#{@config.profile_parameter}=#{postfix}")
         "#{@config.profile_parameter}=<a href='#{ERB::Util.html_escape(link)}'>#{postfix}</a>"
+      end
+
+      def clean_page_struct_for_render_to_user(env, user, page_struct)
+        if @config.redact_sql_queries_on_render && @config.redact_sql_queries_on_render.call(env, user)
+          redact_page_struct_sql_queries!(page_struct) 
+        end
+      end
+
+      def redact_page_struct_sql_queries!(page_struct)
+        redact_sql_queries_for_timer_struct_request!(page_struct[:root])
+
+        # defensive sanity check that we cleaned up the queries in the page_struct
+        if page_struct.inspect.match?(/(SELECT |INSERT |UPDATE |DELETE )/i)
+          raise "SQL queries were not cleaned up for page struct: #{page_struct[:id]}"
+        end
+      end
+
+      # recursively clean the TimerStruct::Request and all of it's children
+      def redact_sql_queries_for_timer_struct_request!(timer_struct_request)
+        timer_struct_request.sql_timings.map(&:redact_sql_query)
+        timer_struct_request.children.map { |child| redact_sql_queries_for_timer_struct_request!(child) }
       end
 
       def flamegraph(graph, path, env)
@@ -201,6 +224,10 @@ module Rack
 
       def public_base_path(env)
         "#{env['RACK_MINI_PROFILER_ORIGINAL_SCRIPT_NAME']}#{@config.base_url_path}"
+      end
+
+      def get_csp_nonce_html_attribute(nonce)
+        nonce && nonce.length > 0 ? "nonce=\"#{nonce}\"" : ""
       end
     end
   end

@@ -293,4 +293,39 @@ describe Rack::MiniProfiler do
       profiler.call({ "PATH_INFO" => "/", "QUERY_STRING" => "pp=flamegraph&flamegraph_mode=cpu" })
     end
   end
+
+  describe "serving resources with serve_file_mode :direct" do
+    let(:profiler) { Rack::MiniProfiler.new(lambda { |_env| [200, {}, ["OK"]] }) }
+
+    before do
+      Rack::MiniProfiler.reset_config
+      Rack::MiniProfiler.config.authorization_mode = :allow_all
+      Rack::MiniProfiler.config.serve_file_mode = :direct
+    end
+
+    after { Rack::MiniProfiler.reset_config }
+
+    def serve(path)
+      profiler.call({ "PATH_INFO" => "/mini-profiler-resources/#{path}", "QUERY_STRING" => "" })
+    end
+
+    it "serves a resource file" do
+      status, headers, body = serve("includes.js")
+
+      expect(status).to eq(200)
+      expect(headers["content-type"]).to eq("text/javascript")
+      expect(body.join).to eq(File.read(File.expand_path("../../lib/html/includes.js", __dir__)))
+    end
+
+    it "does not serve files outside the resources directory" do
+      expect(serve("../mini_profiler.rb").first).to eq(404)
+      expect(serve("../../../Gemfile").first).to eq(404)
+      expect(serve("/etc/hostname").first).to eq(404)
+    end
+
+    it "answers 404 for a missing file or a directory" do
+      expect(serve("missing.js").first).to eq(404)
+      expect(serve("speedscope").first).to eq(404)
+    end
+  end
 end

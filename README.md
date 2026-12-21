@@ -323,7 +323,7 @@ end
 ```
 
 `MemoryStore` stores results in a processes heap - something that does not work well in a multi process environment.
-`FileStore` stores results in the file system - something that may not work well in a multi machine environment.
+`FileStore` stores results in the file system - something that may not work well in a multi machine or multi process environment.
 `RedisStore`/`MemcacheStore` work in multi process and multi machine environments (`RedisStore` only saves results for up to 24 hours so it won't continue to fill up Redis). You will need to add `gem redis`/`gem dalli` respectively to your `Gemfile` to use these stores.
 
 Additionally you may implement an `AbstractStore` for your own provider.
@@ -467,6 +467,10 @@ content_security_policy_nonce       | Rails: Current nonce<br>Rack: nil         
 enable_hotwire_turbo_drive_support  | `false`                                                 | Enable support for Hotwire TurboDrive page transitions.
 profile_parameter                   | `'pp'`                                                  | The query parameter used to interact with this gem.
 
+redact_sql_queries_on_render        | `false`                                                 | A lambda callback that returns false, so SQL queries are displayed when the user views the results.
+serve_file_mode                     | `:rack_files`                                           | How should asset responses be rendered: `:rack_files` uses the `Rack::Files` middleware, `:direct` renders the file directly from disk.
+profiler_name_max_length            | `30`                                                    | Max number of characters to show for a path in the mini_profiler badge
+
 ### Using MiniProfiler with `Rack::Deflate` middleware
 
 If you are using `Rack::Deflate` with Rails and `rack-mini-profiler` in its default configuration,
@@ -515,6 +519,16 @@ You need Memcached and Redis services running for the specs.
 ```
 $ bundle exec rake build
 $ bundle exec rake spec
+```
+
+## Using Docker for gem development
+
+** WIP: redis specs fail **
+
+```
+docker-compose up -d
+docker-compose exec app bundle exec rake spec
+docker-compose exec app bundle exec rake update_asset_version
 ```
 
 ## Licence

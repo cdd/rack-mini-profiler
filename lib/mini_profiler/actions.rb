@@ -51,13 +51,34 @@ module Rack
         response.finish
       end
 
+      # example file_name: "includes.js"
+      # example resources_root: "/tmp/src/vendor/rack-mini-profiler/lib/html"
       def serve_file(env, file_name:)
-        resources_env = env.dup
-        resources_env['PATH_INFO'] = file_name
+        if @config.serve_file_mode == :rack_files
+          resources_env = env.dup
+          resources_env['PATH_INFO'] = file_name
 
-        rack_file = Rack::Files.new(resources_root, 'cache-control' => "max-age=#{cache_control_value}")
+          rack_file = Rack::Files.new(resources_root, 'cache-control' => "max-age=#{cache_control_value}")
+          rack_file.call(resources_env)
+        elsif @config.serve_file_mode == :direct
+          # Reads the file itself rather than through Rack::Files (see the serve_file_mode config). file_name comes
+          # from the request path, so refuse anything that resolves outside resources_root, as Rack::Files does.
+          root = File.expand_path(resources_root)
+          file_path = File.expand_path(file_name, root)
+          unless file_path.start_with?(root + File::SEPARATOR) && File.file?(file_path)
+            return [404, { 'content-type' => 'text/plain' }, ['File not found']]
+          end
 
-        rack_file.call(resources_env)
+          file_content = File.binread(file_path)
+          headers = {
+            'content-type' => Rack::Mime.mime_type(File.extname(file_path), 'text/plain'),
+            'cache-control' => "max-age=#{cache_control_value}",
+            'content-length' => file_content.bytesize.to_s
+          }
+          [200, headers, [file_content]]
+        else
+          raise "Unknown serve_file_mode: #{@config.serve_file_mode}"
+        end
       end
 
       def serve_results(env)
@@ -65,26 +86,30 @@ module Rack
         id          = request.params['id']
         group_name  = request.params['group']
         is_snapshot = group_name && group_name.size > 0
+        user = user(env)
         if is_snapshot
           page_struct = @storage.load_snapshot(id, group_name)
         else
           page_struct = @storage.load(id)
         end
+
         if !page_struct && is_snapshot
           id = ERB::Util.html_escape(id)
           return [404, {}, ["Snapshot with id '#{id}' not found"]]
         elsif !page_struct
-          @storage.set_viewed(user(env), id)
+          @storage.set_viewed(user, id)
           id        = ERB::Util.html_escape(id)
           user_info = ERB::Util.html_escape(user(env))
           return [404, {}, ["Request not found: #{id} - user #{user_info}"]]
         end
-        if !page_struct[:has_user_viewed] && !is_snapshot
+        if !page_struct[:has_user_viewed] && !is_snapshot && page_struct[:user] == user
           page_struct[:client_timings]  = TimerStruct::Client.init_from_form_data(env, page_struct)
           page_struct[:has_user_viewed] = true
           @storage.save(page_struct)
           @storage.set_viewed(user(env), id)
         end
+
+        clean_page_struct_for_render_to_user(env, user, page_struct)
 
         # If we're an XMLHttpRequest, serve up the contents as JSON
         if request.xhr?
@@ -100,17 +125,20 @@ module Rack
       def serve_flamegraph(env)
         request     = Rack::Request.new(env)
         id          = request.params['id']
+        user = user(env)
         page_struct = @storage.load(id)
 
         if !page_struct
           id        = ERB::Util.html_escape(id)
-          user_info = ERB::Util.html_escape(user(env))
+          user_info = ERB::Util.html_escape(user)
           return [404, {}, ["Request not found: #{id} - user #{user_info}"]]
         end
 
         if !page_struct[:flamegraph]
           return [404, {}, ["No flamegraph available for #{ERB::Util.html_escape(id)}"]]
         end
+
+        clean_page_struct_for_render_to_user(env, user, page_struct)
 
         self.flamegraph(page_struct[:flamegraph], page_struct[:request_path], env)
       end
