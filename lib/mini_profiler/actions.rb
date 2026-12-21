@@ -62,10 +62,14 @@ module Rack
           rack_file.call(resources_env)
         elsif @config.serve_file_mode == :direct
           # Reads the file itself rather than through Rack::Files (see the serve_file_mode config). file_name comes
-          # from the request path, so refuse anything that resolves outside resources_root, as Rack::Files does.
-          root = File.expand_path(resources_root)
-          file_path = File.expand_path(file_name, root)
-          unless file_path.start_with?(root + File::SEPARATOR) && File.file?(file_path)
+          # from the request path, so refuse anything that resolves (following symlinks) outside resources_root.
+          root = File.realpath(resources_root)
+          file_path = begin
+            File.realpath(File.join(root, file_name))
+          rescue SystemCallError
+            nil
+          end
+          unless file_path&.start_with?(root + File::SEPARATOR) && File.file?(file_path)
             return [404, { 'content-type' => 'text/plain' }, ['File not found']]
           end
 

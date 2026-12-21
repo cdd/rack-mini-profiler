@@ -323,9 +323,21 @@ describe Rack::MiniProfiler do
       expect(serve("/etc/hostname").first).to eq(404)
     end
 
-    it "answers 404 for a missing file or a directory" do
+    it "answers 404 for a missing file, a directory or a home directory name" do
       expect(serve("missing.js").first).to eq(404)
       expect(serve("speedscope").first).to eq(404)
+      expect(serve("~no-such-user/x.js").first).to eq(404)
+    end
+
+    it "does not follow a symlink out of the resources directory" do
+      Dir.mktmpdir do |dir|
+        FileUtils.mkdir("#{dir}/html")
+        File.write("#{dir}/secret.txt", "secret")
+        File.symlink("#{dir}/secret.txt", "#{dir}/html/linked.js")
+        allow(profiler).to receive(:resources_root).and_return("#{dir}/html")
+
+        expect(serve("linked.js").first).to eq(404)
+      end
     end
   end
 end
