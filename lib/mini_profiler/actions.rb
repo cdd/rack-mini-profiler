@@ -64,15 +64,21 @@ module Rack
           rack_file = Rack::Files.new(resources_root, file_headers)
           rack_file.call(resources_env)
         elsif @config.serve_file_mode == :direct
-          file_path = File.join(resources_root, file_name)
-          
-          unless File.exist?(file_path) && File.file?(file_path)
+          # file_name comes from the request path, so refuse anything that resolves (following symlinks) outside
+          # resources_root.
+          root = File.realpath(resources_root)
+          file_path = begin
+            File.realpath(File.join(root, file_name))
+          rescue SystemCallError
+            nil
+          end
+          unless file_path&.start_with?(root + File::SEPARATOR) && File.file?(file_path)
             return [404, { 'content-type' => 'text/plain' }, ['File not found']]
           end
-          
-          file_content = File.read(file_path)
-          content_type = Rack::Mime.mime_type(File.extname(file_name), 'text/plain')
-          
+
+          file_content = File.binread(file_path)
+          content_type = Rack::Mime.mime_type(File.extname(file_path), 'text/plain')
+
           # TODO: add etag support??
           headers = {
             'content-type' => content_type,
