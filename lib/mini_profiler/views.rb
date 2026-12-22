@@ -10,6 +10,18 @@ module Rack
         @share_template ||= ERB.new(::File.read(::File.expand_path("../html/share.html", ::File.dirname(__FILE__))))
       end
 
+      def get_csp_nonce(env, response_headers = {})
+        configured_nonce = @config.content_security_policy_nonce
+        if configured_nonce && !configured_nonce.is_a?(String)
+          configured_nonce = configured_nonce.call(env, response_headers)
+        end
+
+        configured_nonce ||
+          env["action_dispatch.content_security_policy_nonce"] ||
+          env["secure_headers_content_security_policy_nonce"] ||
+          ""
+      end
+
       def generate_html(page_struct, env, result_json = page_struct.to_json)
         # double-assigning to suppress "assigned but unused variable" warnings
         path = path = "#{env['RACK_MINI_PROFILER_ORIGINAL_SCRIPT_NAME']}#{@config.base_url_path}"
@@ -18,7 +30,7 @@ module Rack
         includes = includes = get_profile_script(env)
         name = name = page_struct[:name]
         duration = duration = page_struct.duration_ms.round(1).to_s
-        csp_nonce_html_attribute = get_csp_nonce_html_attribute(get_csp_nonce(env))
+        csp_nonce = csp_nonce = get_csp_nonce(env)
 
         share_template.result(binding)
       end
@@ -29,7 +41,7 @@ module Rack
       # Use it when:
       # * you have disabled auto append behaviour throught :auto_inject => false flag
       # * you do not want script to be automatically appended for the current page. You can also call cancel_auto_inject
-      def get_profile_script(env, headers = {})
+      def get_profile_script(env, response_headers = {})
         path = public_base_path(env)
         version = MiniProfiler::ASSET_VERSION
         if @config.assets_url
@@ -39,7 +51,6 @@ module Rack
 
         url = "#{path}includes.js?v=#{version}" if !url
         css_url = "#{path}includes.css?v=#{version}" if !css_url
-        content_security_policy_nonce = get_csp_nonce(env, headers)
 
         settings = {
          path: path,
@@ -59,7 +70,7 @@ module Rack
          collapseResults: @config.collapse_results,
          htmlContainer: @config.html_container,
          hiddenCustomFields: @config.snapshot_hidden_custom_fields.join(','),
-         cspNonce: content_security_policy_nonce,
+         cspNonce: get_csp_nonce(env, response_headers),
          hotwireTurboDriveSupport: @config.enable_hotwire_turbo_drive_support,
          profilerNameMaxLength: @config.profiler_name_max_length,
         }
@@ -127,7 +138,8 @@ module Rack
       def flamegraph(graph, path, env)
         headers = { 'content-type' => 'text/html' }.merge(content_security_policy_header(env, "flamegraph"))
         iframe_src = "#{public_base_path(env)}speedscope/index.html"
-        csp_nonce_html_attribute = get_csp_nonce_html_attribute(get_csp_nonce(env, headers))
+        csp_nonce = get_csp_nonce(env, headers)
+
         html = <<~HTML
           <!DOCTYPE html>
           <html>
@@ -139,7 +151,7 @@ module Rack
               </style>
             </head>
             <body>
-              <script type="text/javascript" #{csp_nonce_html_attribute}>
+              <script type="text/javascript" nonce="#{csp_nonce}">
                 var graph = #{JSON.generate(graph)};
                 var json = JSON.stringify(graph);
                 var blob = new Blob([json], { type: 'text/plain' });
@@ -208,21 +220,6 @@ module Rack
 
       def public_base_path(env)
         "#{env['RACK_MINI_PROFILER_ORIGINAL_SCRIPT_NAME']}#{@config.base_url_path}"
-      end
-
-      def get_csp_nonce(env, headers = {})
-        configured_nonce = @config.content_security_policy_nonce
-        if configured_nonce && !configured_nonce.is_a?(String)
-          configured_nonce = configured_nonce.call(env, headers)
-        end
-
-        configured_nonce ||
-          env["action_dispatch.content_security_policy_nonce"] ||
-          env["secure_headers_content_security_policy_nonce"]
-      end
-
-      def get_csp_nonce_html_attribute(nonce)
-        nonce && nonce.length > 0 ? "nonce=\"#{nonce}\"" : ""
       end
 
       # Optional app-provided CSP for HTML that this gem renders (help, flamegraph, snapshots, etc).
