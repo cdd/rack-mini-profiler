@@ -64,15 +64,21 @@ module Rack
           # [200, {"last-modified" => "Thu, 11 Dec 2025 17:46:13 GMT", "content-type" => "text/javascript", "cache-control" => "max-age=86400", "content-length" => "46906"}, #<Rack::Files::Iterator:0x0000ffff38a2a0c0 @path="/tmp/src/vendor/rack-mini-profiler/lib/html/includes.js", @ranges=[0..46905], @options={mime_type: "text/javascript", size: 46906}>
           rack_file.call(resources_env)
         elsif @config.serve_file_mode == :direct
-          file_path = File.join(resources_root, file_name)
-          
-          unless File.exist?(file_path) && File.file?(file_path)
+          # file_name comes from the request path, so refuse anything that resolves (following symlinks) outside
+          # resources_root.
+          root = File.realpath(resources_root)
+          file_path = begin
+            File.realpath(File.join(root, file_name))
+          rescue SystemCallError
+            nil
+          end
+          unless file_path&.start_with?(root + File::SEPARATOR) && File.file?(file_path)
             return [404, { 'content-type' => 'text/plain' }, ['File not found']]
           end
-          
-          file_content = File.read(file_path)
-          content_type = Rack::Mime.mime_type(File.extname(file_name), 'text/plain')
-          
+
+          file_content = File.binread(file_path)
+          content_type = Rack::Mime.mime_type(File.extname(file_path), 'text/plain')
+
           # TODO: add etag support??
           headers = {
             'content-type' => content_type,
