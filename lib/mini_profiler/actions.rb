@@ -58,11 +58,7 @@ module Rack
           resources_env = env.dup
           resources_env['PATH_INFO'] = file_name
 
-          if Gem::Version.new(Rack.release) >= Gem::Version.new("2.1.0")
-            rack_file = Rack::Files.new(resources_root, 'cache-control' => "max-age=#{cache_control_value}")
-          else
-            rack_file = Rack::File.new(resources_root, 'cache-control' => "max-age=#{cache_control_value}")
-          end
+          rack_file = Rack::Files.new(resources_root, 'cache-control' => "max-age=#{cache_control_value}")
 
           # the following line returns this:
           # [200, {"last-modified" => "Thu, 11 Dec 2025 17:46:13 GMT", "content-type" => "text/javascript", "cache-control" => "max-age=86400", "content-length" => "46906"}, #<Rack::Files::Iterator:0x0000ffff38a2a0c0 @path="/tmp/src/vendor/rack-mini-profiler/lib/html/includes.js", @ranges=[0..46905], @options={mime_type: "text/javascript", size: 46906}>
