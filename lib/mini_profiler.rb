@@ -176,6 +176,7 @@ module Rack
         end
       )
       if skip_it
+        # preserve_cookie to ensure we don't deauthorize the request (delete the auth cookie) when loading assets
         return client_settings.handle_cookie(@app.call(env), preserve_cookie: true)
       end
 
