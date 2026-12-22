@@ -19,6 +19,9 @@ describe Rack::MiniProfiler::Views do
         shareUrl: function(id) { return "results?id=" + id; },
         moreUrl: function(name) { return name + "?pp=help"; },
         flamegraphUrl: function(id) { return "flamegraph?id=" + id; },
+        profilerNameMaxLength: function() { return 30; },
+        profilerNameMaxLengthLeft: function() { return 15; },
+        profilerNameMaxLengthRight: function() { return 15; },
         options: { path: "/mini-profiler-resources/" }
       };
     JS
@@ -57,6 +60,13 @@ describe Rack::MiniProfiler::Views do
     html = render('profilerTemplate', page)
     expect(html).not_to include('<img')
     expect(html).to include('<td class="profiler-label">0</td>')
+  end
+
+  it 'escapes a page name long enough to be truncated' do
+    name = "#{markup}#{'x' * 30}#{markup}"
+    html = render('profilerTemplate', { id: 'a', name: name, duration_milliseconds: 1, root: { id: 'r', name: 'r', depth: 0 } })
+    expect(html).to include('...')
+    expect(html).not_to include('<img')
   end
 
   it 'shows names that look like entities as written' do
